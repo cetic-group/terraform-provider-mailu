@@ -44,7 +44,7 @@ func TestAccDomainResource(t *testing.T) {
 	testAccPreCheck(t)
 
 	c := testAccClient(t)
-	name := "tf-acc-domain." + getAcceptanceConfig().Domain
+	name := fmt.Sprintf("tf-acc-domain-%s.%s", resource.UniqueId(), getAcceptanceConfig().Domain)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -81,7 +81,7 @@ func TestAccUserResource(t *testing.T) {
 	testAccPreCheck(t)
 
 	c := testAccClient(t)
-	domain := "tf-acc-user." + getAcceptanceConfig().Domain
+	domain := fmt.Sprintf("tf-acc-user-%s.%s", resource.UniqueId(), getAcceptanceConfig().Domain)
 	email := "tf-acc-user@" + domain
 
 	resource.Test(t, resource.TestCase{
@@ -121,13 +121,15 @@ func TestAccAliasResource(t *testing.T) {
 	testAccPreCheck(t)
 
 	c := testAccClient(t)
-	domain := "tf-acc-alias." + getAcceptanceConfig().Domain
+	domain := fmt.Sprintf("tf-acc-alias-%s.%s", resource.UniqueId(), getAcceptanceConfig().Domain)
 	email := "tf-acc-alias@" + domain
+	destination := "tf-acc-dest@" + domain
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
 			testAccCheckAliasDestroyed(c, email),
+			testAccCheckUserDestroyed(c, destination),
 			testAccCheckDomainDestroyed(c, domain),
 		),
 		Steps: []resource.TestStep{
@@ -136,11 +138,16 @@ func TestAccAliasResource(t *testing.T) {
   name = %[1]q
 }
 
+resource "mailu_user" "dest" {
+  email        = %[3]q
+  raw_password = "Sup3r-Secret-Acc-Pass!"
+  depends_on   = [mailu_domain.test]
+}
+
 resource "mailu_alias" "test" {
   email       = %[2]q
-  destination = ["tf-acc-dest@%[1]s"]
-  depends_on  = [mailu_domain.test]
-}`, domain, email),
+  destination = [mailu_user.dest.email]
+}`, domain, email, destination),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("mailu_alias.test", "email", email),
 					resource.TestCheckResourceAttr("mailu_alias.test", "destination.#", "1"),

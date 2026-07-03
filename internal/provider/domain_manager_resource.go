@@ -42,7 +42,7 @@ func (r *domainManagerResource) Schema(_ context.Context, _ resource.SchemaReque
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu domain manager assignment.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"domain": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{

@@ -45,7 +45,7 @@ func (r *relayResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu relay.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"name": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
@@ -126,7 +126,9 @@ func (r *relayResource) Read(ctx context.Context, req resource.ReadRequest, resp
 
 func (r *relayResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan relayModel
+	var state relayModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -136,12 +138,13 @@ func (r *relayResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.UpdateRelay(ctx, plan.ID.ValueString(), update); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateRelay(ctx, id, update); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu Relay Failed", err)
 		return
 	}
 
-	read, err := r.client.GetRelay(ctx, plan.ID.ValueString())
+	read, err := r.client.GetRelay(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu Relay After Update Failed", err)
 		return

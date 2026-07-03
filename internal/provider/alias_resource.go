@@ -44,7 +44,7 @@ func (r *aliasResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu alias.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"email": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
@@ -127,7 +127,9 @@ func (r *aliasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 
 func (r *aliasResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan aliasModel
+	var state aliasModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -138,12 +140,13 @@ func (r *aliasResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 
-	if err := r.client.UpdateAlias(ctx, plan.ID.ValueString(), alias); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateAlias(ctx, id, alias); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu Alias Failed", err)
 		return
 	}
 
-	read, err := r.client.GetAlias(ctx, plan.ID.ValueString())
+	read, err := r.client.GetAlias(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu Alias After Update Failed", err)
 		return

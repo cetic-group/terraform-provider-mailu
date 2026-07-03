@@ -35,6 +35,31 @@ func TestOptionalComputedAttributesUseStateForUnknown(t *testing.T) {
 	}
 }
 
+func TestComputedIDAttributesUseStateForUnknown(t *testing.T) {
+	t.Parallel()
+
+	resources := map[string]resource.Resource{
+		"domain":             NewDomainResource(),
+		"user":               NewUserResource(),
+		"alias":              NewAliasResource(),
+		"alternative_domain": NewAlternativeDomainResource(),
+		"domain_manager":     NewDomainManagerResource(),
+		"relay":              NewRelayResource(),
+		"token":              NewTokenResource(),
+	}
+
+	for name, r := range resources {
+		schema := resourceSchema(t, r)
+		attr, ok := schema.Attributes["id"]
+		if !ok {
+			t.Fatalf("%s.id is missing", name)
+		}
+		if planModifierCount(attr) == 0 {
+			t.Errorf("%s.id is computed but has no plan modifier (expected UseStateForUnknown)", name)
+		}
+	}
+}
+
 func isOptionalComputed(attr resourceschema.Attribute) bool {
 	return attr.IsOptional() && attr.IsComputed()
 }

@@ -63,7 +63,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu mailbox user.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"email": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
@@ -177,7 +177,9 @@ func (r *userResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan userModel
+	var state userModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -188,12 +190,13 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
-	if err := r.client.UpdateUser(ctx, plan.ID.ValueString(), user); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateUser(ctx, id, user); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu User Failed", err)
 		return
 	}
 
-	read, err := r.client.GetUser(ctx, plan.ID.ValueString())
+	read, err := r.client.GetUser(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu User After Update Failed", err)
 		return

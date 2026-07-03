@@ -47,7 +47,7 @@ func (r *tokenResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu authentication token.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"email": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
@@ -133,7 +133,9 @@ func (r *tokenResource) Read(ctx context.Context, req resource.ReadRequest, resp
 
 func (r *tokenResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan tokenModel
+	var state tokenModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -144,12 +146,13 @@ func (r *tokenResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 
-	if err := r.client.UpdateToken(ctx, plan.ID.ValueString(), update); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateToken(ctx, id, update); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu Token Failed", err)
 		return
 	}
 
-	read, err := r.client.GetToken(ctx, plan.ID.ValueString())
+	read, err := r.client.GetToken(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu Token After Update Failed", err)
 		return

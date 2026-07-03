@@ -55,7 +55,7 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu domain.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"name": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
@@ -158,7 +158,9 @@ func (r *domainResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan domainModel
+	var state domainModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -169,12 +171,13 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	if err := r.client.UpdateDomain(ctx, plan.ID.ValueString(), update); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateDomain(ctx, id, update); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu Domain Failed", err)
 		return
 	}
 
-	read, err := r.client.GetDomain(ctx, plan.ID.ValueString())
+	read, err := r.client.GetDomain(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu Domain After Update Failed", err)
 		return

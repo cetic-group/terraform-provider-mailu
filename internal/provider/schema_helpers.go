@@ -26,6 +26,13 @@ func optionalComputedString(validators ...validator.String) schema.StringAttribu
 	}
 }
 
+func computedID() schema.StringAttribute {
+	return schema.StringAttribute{
+		Computed:      true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+	}
+}
+
 func optionalComputedBool() schema.BoolAttribute {
 	return schema.BoolAttribute{
 		Optional:      true,
