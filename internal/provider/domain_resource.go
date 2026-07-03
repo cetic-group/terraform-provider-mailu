@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -54,23 +55,20 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages a Mailu domain.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true},
+			"id": computedID(),
 			"name": schema.StringAttribute{
 				Required: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
+				Validators: []validator.String{domainValidator()},
 			},
-			"comment":         schema.StringAttribute{Optional: true, Computed: true},
-			"max_users":       schema.Int64Attribute{Optional: true, Computed: true},
-			"max_aliases":     schema.Int64Attribute{Optional: true, Computed: true},
-			"max_quota_bytes": schema.Int64Attribute{Optional: true, Computed: true},
-			"signup_enabled":  schema.BoolAttribute{Optional: true, Computed: true},
-			"alternatives": schema.SetAttribute{
-				Optional:    true,
-				Computed:    true,
-				ElementType: types.StringType,
-			},
+			"comment":         optionalComputedString(),
+			"max_users":       optionalComputedInt64(),
+			"max_aliases":     optionalComputedInt64(),
+			"max_quota_bytes": optionalComputedInt64(),
+			"signup_enabled":  optionalComputedBool(),
+			"alternatives":    optionalComputedStringSet(stringSetValidator("domain name", isDomainName)),
 			"managers": schema.SetAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
@@ -160,7 +158,9 @@ func (r *domainResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan domainModel
+	var state domainModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -171,12 +171,13 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	if err := r.client.UpdateDomain(ctx, plan.ID.ValueString(), update); err != nil {
+	id := state.ID.ValueString()
+	if err := r.client.UpdateDomain(ctx, id, update); err != nil {
 		addClientError(&resp.Diagnostics, "Update Mailu Domain Failed", err)
 		return
 	}
 
-	read, err := r.client.GetDomain(ctx, plan.ID.ValueString())
+	read, err := r.client.GetDomain(ctx, id)
 	if err != nil {
 		addClientError(&resp.Diagnostics, "Read Mailu Domain After Update Failed", err)
 		return

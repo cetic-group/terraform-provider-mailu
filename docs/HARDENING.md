@@ -11,7 +11,7 @@ This guide records the production hardening rules for the Mailu Terraform provid
 - `Retry-After` is parsed for rate limit responses.
 - Import IDs are validated before they are written to Terraform state.
 - Creates store the known resource identity if Mailu accepts the create request but the immediate read-back fails.
-- `mailu_token.token` is not persisted in Terraform state after creation.
+- `mailu_token.token` is stored in Terraform state as a sensitive value (Mailu returns it only at creation time); protect the state backend accordingly.
 - `mailu_relay.smtp` rejects URLs containing embedded credentials.
 
 ## Production Rollout Checklist
@@ -28,10 +28,32 @@ This guide records the production hardening rules for the Mailu Terraform provid
 
 ## Known Limitations
 
-- Terraform state stores sensitive values in clear text unless the backend protects them. The provider avoids persisting generated Mailu token values for this reason.
+- Terraform state stores sensitive values in clear text unless the backend protects them. Generated Mailu token values are stored in state as sensitive values because Mailu only returns them at creation time; protect the state backend accordingly.
 - DNS records are not managed by this provider. Use DNS providers and the `mailu_dkim` data source or domain DNS outputs.
 - `mailu_fetchmail` and `mailu_server_info` are not implemented because Mailu exposes no API endpoints for them in this installation.
 - Mailu object identity is normalized to lowercase for domains and email addresses.
+
+## Regression Notes
+
+### Computed ID During Updates
+
+An acceptance test exposed that resource updates could call Mailu with an empty path ID, for example `PATCH /domain/`, when Terraform marked the computed `id` attribute as unknown in the planned state.
+
+Cause:
+
+- `id` is computed from Mailu reads.
+- Update handlers used `plan.ID.ValueString()` for API paths.
+- During updates, computed attributes can be unknown in the plan unless preserved from state.
+
+Correction:
+
+- Update handlers now read the prior Terraform state and use `state.ID` for API paths.
+- Computed `id` attributes use `UseStateForUnknown` to keep stable IDs in planned state.
+- Acceptance tests cover create, update, import, and destroy against live Mailu objects.
+
+Required practice:
+
+- API identity for update/delete/read-after-update must come from prior state or from a required replacement-forcing identity attribute, not from a planned computed value.
 - Dependencies between domains, users, aliases, managers, and tokens are represented through Terraform references in configuration, not enforced by the Mailu provider schema.
 - Release artifacts are checksummed and public release checksums are signed with the project GPG release key.
 - GitHub Actions are pinned by commit SHA for CI and release workflows.
